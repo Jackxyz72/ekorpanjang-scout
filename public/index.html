@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EkorPanjang Scout — Agent Penyaring Token Long-Tail Solana</title>
+<style>
+  :root{--bg:#0c1210;--card:#141d19;--line:#24332b;--txt:#e8f2ec;--mut:#9db8a9;--acc:#8dc647;--warn:#f0b050;--bad:#ff6b5e;--ok:#57d977}
+  *{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:20px 16px 8px;max-width:1180px;margin:auto}
+  h1{margin:0;font-size:30px} h1 span{color:var(--acc)}
+  .mech{color:var(--mut);max-width:760px;margin:6px 0}
+  .badge{display:inline-block;padding:2px 10px;border:1px solid var(--line);border-radius:99px;font-size:12px;margin-right:6px}
+  .badge.live{color:var(--ok);border-color:var(--ok)} .badge.sample{color:var(--warn);border-color:var(--warn)}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;max-width:1180px;margin:10px auto;padding:0 16px}
+  button{background:#1c2a22;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+  button:hover{border-color:var(--acc)} button.primary{background:var(--acc);color:#0c1210;font-weight:700;border-color:var(--acc)}
+  input{flex:1;min-width:220px;background:#0f1713;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  main{max-width:1180px;margin:auto;padding:6px 16px 30px;display:grid;grid-template-columns:1fr 340px;gap:16px}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card h3{margin:0 0 2px;font-size:17px;word-break:break-word}
+  .addr{font-size:11px;color:var(--mut);word-break:break-all}
+  .verdict{font-weight:800;padding:2px 10px;border-radius:6px;font-size:13px}
+  .PASS{background:#173d22;color:var(--ok)} .WATCH{background:#3d2f14;color:var(--warn)} .REJECT{background:#3d1a16;color:var(--bad)}
+  .score{font-size:26px;font-weight:800}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:10px 0;font-size:13px}
+  .metrics b{display:block;font-size:15px} .metrics span{color:var(--mut)}
+  details{font-size:13px} summary{cursor:pointer;color:var(--acc)}
+  table{width:100%;border-collapse:collapse;margin-top:6px} td{padding:3px 4px;border-top:1px solid var(--line);vertical-align:top}
+  .st-pass{color:var(--ok)} .st-watch{color:var(--warn)} .st-reject{color:var(--bad)} .st-unknown{color:var(--mut)}
+  .memo{font-size:13px;color:#cfe3d6;background:#0f1713;border-radius:8px;padding:10px;margin-top:10px}
+  aside .card{margin-bottom:12px} aside h3{margin-top:0}
+  .log{font-size:12.5px;max-height:420px;overflow:auto} .log div{padding:6px 0;border-top:1px solid var(--line)}
+  .log time{color:var(--mut);display:block;font-size:11px}
+  footer{max-width:1180px;margin:auto;padding:0 16px 28px;color:var(--mut);font-size:12.5px}
+  .err{background:#3d1a16;border:1px solid var(--bad);padding:10px 14px;border-radius:8px;margin:0 16px;max-width:1148px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ekor<span>Panjang</span> Scout</h1>
+  <p class="mech"><b>Mekaniknya:</b> agent ini memindai pool token long-tail Solana, menyaringnya dengan
+  9 aturan risiko yang angkanya terbuka, menulis memo risiko berbahasa Indonesia, dan memantau
+  watchlist-mu sendiri — menolak yang berbau rug sebelum kamu yang jadi likuiditas keluarnya.</p>
+  <div id="badges"><span class="badge">memuat…</span></div>
+</header>
+
+<div class="bar">
+  <button class="primary" onclick="scan('trending')">🔭 Scan pool trending</button>
+  <button onclick="scan('new')">🌱 Scan pool baru</button>
+  <button id="sampleBtn" onclick="toggleSample()">Mode sample: mati</button>
+  <button id="langBtn" onclick="toggleLang()">Memo: Indonesia</button>
+</div>
+<div class="bar">
+  <input id="addr" placeholder="Tempel alamat token Solana untuk due diligence…">
+  <button onclick="lookup()">Cek token</button>
+</div>
+<div id="err"></div>
+
+<main>
+  <section>
+    <h2 id="resultsTitle">Hasil saringan</h2>
+    <div class="grid" id="results"><p style="color:var(--mut)">Klik “Scan pool trending” untuk mulai.</p></div>
+  </section>
+  <aside>
+    <div class="card">
+      <h3>👁 Watchlist agent</h3>
+      <div id="watch"><p style="color:var(--mut);font-size:13px">Belum ada. Pin token dari hasil scan; agent mengecek ulang berkala dan mencatat perubahan likuiditas/vonis.</p></div>
+      <button onclick="rescan()" style="margin-top:8px">↻ Cek ulang sekarang</button>
+    </div>
+    <div class="card">
+      <h3>🧾 Log keputusan</h3>
+      <div class="log" id="log">—</div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  Data: <b>CoinGecko API</b> (onchain, jaringan Solana). Skor, vonis, dan memo adalah hitungan
+  EkorPanjang Scout sendiri, bukan field CoinGecko. Saringan risiko, bukan saran keuangan.
+  Mode sample memakai data contoh berlabel jelas, bukan data live.
+</footer>
+
+<script>
+let sample = false, lang = 'id';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd = (n) => n === null || n === undefined ? 'n/a' : Math.abs(n) >= 1e6 ? '$' + (n/1e6).toFixed(2) + 'M' : Math.abs(n) >= 1e3 ? '$' + (n/1e3).toFixed(1) + 'k' : '$' + Number(n).toFixed(2);
+const q = () => sample ? '&sample=1' : '';
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error || r.status) + (j.hint ? ' — ' + j.hint : ''));
+  return j;
+}
+function showErr(e) { $('err').innerHTML = e ? '<div class="err">' + esc(e.message || e) + '</div>' : ''; }
+
+async function status() {
+  try {
+    const s = await api('/api/status');
+    if (s.demo) { sample = true; $('sampleBtn').textContent = 'Mode sample: NYALA'; }
+    $('badges').innerHTML =
+      '<span class="badge ' + (sample ? 'sample' : 'live') + '">' + (sample ? '● DATA SAMPLE (contoh)' : '● LIVE — CoinGecko API') + '</span>' +
+      '<span class="badge">Solana onchain</span>' +
+      '<span class="badge">' + (s.hasKey ? 'API key: Analyst (pro)' : 'API key: belum ada (publik, rate-limited)') + '</span>';
+  } catch (e) { showErr(e); }
+}
+function toggleSample() { sample = !sample; $('sampleBtn').textContent = 'Mode sample: ' + (sample ? 'NYALA' : 'mati'); status(); }
+function toggleLang() { lang = lang === 'id' ? 'en' : 'id'; $('langBtn').textContent = 'Memo: ' + (lang === 'id' ? 'Indonesia' : 'English'); if (window._items) render(window._items); }
+
+function card(it) {
+  const s = it.screen;
+  const rows = s.rules.map((r) =>
+    '<tr><td>' + esc(r.label) + '</td><td class="st-' + r.status + '"><b>' + r.status.toUpperCase() + '</b></td><td>' + esc(r.detail) + '</td></tr>').join('');
+  return '<article class="card"><h3>' + esc(it.name || it.symbol || 'Token') + '</h3>' +
+    '<div class="addr">' + esc(it.tokenAddress || '') + (it.dex ? ' · ' + esc(it.dex) : '') + '</div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">' +
+    '<span class="verdict ' + s.verdict + '">' + ({PASS:'LOLOS',WATCH:'PANTAU',REJECT:'TOLAK'}[s.verdict]) + ' · ' + s.verdict + '</span>' +
+    '<span class="score">' + s.score + '<small style="font-size:12px;color:var(--mut)">/100</small></span></div>' +
+    '<div class="metrics">' +
+    '<div><span>Likuiditas</span><b>' + usd(it.liquidityUsd) + '</b></div>' +
+    '<div><span>Volume 24j</span><b>' + usd(it.volume24hUsd) + '</b></div>' +
+    '<div><span>FDV</span><b>' + usd(it.fdvUsd) + '</b></div>' +
+    '<div><span>Harga 24j</span><b>' + (it.priceChange24hPct === null || it.priceChange24hPct === undefined ? 'n/a' : Number(it.priceChange24hPct).toFixed(1) + '%') + '</b></div></div>' +
+    '<details><summary>9 aturan risiko — angka & ambangnya</summary><table>' + rows + '</table></details>' +
+    '<div class="memo">' + esc(lang === 'id' ? it.memo : it.memoEn) + '</div>' +
+    (it.tokenAddress ? '<button style="margin-top:10px" onclick="pin(\'' + esc(it.tokenAddress) + '\',\'' + esc(it.name || it.symbol || '') + '\')">📌 Pin ke watchlist</button>' : '') +
+    '</article>';
+}
+function render(items) {
+  window._items = items;
+  const order = { PASS: 0, WATCH: 1, REJECT: 2 };
+  $('results').innerHTML = items.slice().sort((a, b) => order[a.screen.verdict] - order[b.screen.verdict] || b.screen.score - a.screen.score).map(card).join('')
+    || '<p>Tidak ada hasil.</p>';
+}
+async function scan(source) {
+  showErr(null); $('resultsTitle').textContent = 'Memindai pool Solana (' + source + ')…';
+  try {
+    const j = await api('/api/scan?source=' + source + q());
+    $('resultsTitle').textContent = 'Hasil saringan — ' + j.items.length + ' pool · ' + j.mode + ' · ' + j.fetchedAt;
+    render(j.items); refreshLog();
+  } catch (e) { showErr(e); $('resultsTitle').textContent = 'Scan gagal'; }
+}
+async function lookup() {
+  const a = $('addr').value.trim(); if (!a) return;
+  showErr(null);
+  try {
+    const j = await api('/api/token/' + encodeURIComponent(a) + (sample ? '?sample=1' : ''));
+    $('resultsTitle').textContent = 'Due diligence — ' + j.mode + ' · ' + j.fetchedAt;
+    render([j.item]); refreshLog();
+  } catch (e) { showErr(e); }
+}
+async function pin(tokenAddress, name) {
+  await api('/api/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tokenAddress, name }) });
+  refreshWatch(); refreshLog();
+}
+async function unpin(tokenAddress) {
+  await api('/api/watchlist', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tokenAddress }) });
+  refreshWatch();
+}
+async function refreshWatch(results) {
+  const j = await api('/api/watchlist');
+  if (!j.watchlist.length) return;
+  const byAddr = {};
+  (results || []).forEach((r) => byAddr[r.tokenAddress] = r);
+  $('watch').innerHTML = j.watchlist.map((w) => {
+    const r = byAddr[w.tokenAddress];
+    const line = r ? (r.error ? '⚠ ' + esc(r.error)
+      : '<span class="verdict ' + r.screen.verdict + '">' + r.screen.verdict + ' ' + r.screen.score + '</span> likuiditas ' + usd(r.liquidityUsd) +
+        (r.alerts && r.alerts.length ? '<br>⚠ ' + esc(r.alerts.join('; ')) : '')) : '';
+    return '<div style="padding:6px 0;border-top:1px solid var(--line)"><b>' + esc(w.name) + '</b> ' +
+      '<button style="float:right;padding:2px 8px" onclick="unpin(\'' + esc(w.tokenAddress) + '\')">×</button>' +
+      '<div class="addr">' + esc(w.tokenAddress) + '</div>' + line + '</div>';
+  }).join('');
+}
+async function rescan() {
+  showErr(null);
+  try {
+    const j = await api('/api/watchlist/rescan' + (sample ? '?sample=1' : ''), { method: 'POST' });
+    refreshWatch(j.results); refreshLog();
+  } catch (e) { showErr(e); }
+}
+async function refreshLog() {
+  const j = await api('/api/log');
+  $('log').innerHTML = j.log.map((l) => '<div><time>' + esc(l.at) + ' · ' + esc(l.kind) + '</time>' + esc(l.message) + '</div>').join('') || '—';
+}
+status(); refreshWatch(); refreshLog();
+</script>
+</body>
+</html>
