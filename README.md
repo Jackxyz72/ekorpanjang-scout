@@ -10,8 +10,8 @@ Built for **Long Tail — a CoinGecko API × Superteam hackathon on Solana**
 (AI Agents track), December 2026.
 
 - **Repository:** https://github.com/Jackxyz72/ekorpanjang-scout
-- **Demo video (≤3 min):** link to be added after upload — a local recording
-  is kept at `docs/demo.mp4` in the project folder (not committed if large).
+- **Demo video (≤3 min):** https://youtu.be/tu6bp3ry14A (unlisted; a local
+  recording is also kept at `docs/demo.mp4`).
 
 ![Live scan results (CoinGecko API, Solana)](docs/screenshots/04-scan-live.png)
 
